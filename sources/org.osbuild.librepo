@@ -9,9 +9,11 @@ using the hash as the filename.
 It can download files that require secrets. The support secret providers are:
 - `org.osbuild.rhsm` for downloading Red Hat content that requires a subscriptions.
 - `org.osbuild.mtls`
+- `org.osbuild.basic_auth`
 """
 
 import os
+import platform
 import sys
 import urllib.parse
 from typing import Dict
@@ -74,6 +76,13 @@ class LibRepoSource(sources.SourceService):
         handle.sslcacert = os.getenv("OSBUILD_SOURCES_CURL_SSL_CA_CERT")
         handle.sslclientcert = cert
         handle.sslclientkey = key
+
+    def _setup_basic_auth(self, handle):
+        user = os.getenv("OSBUILD_SOURCES_HTTP_BASIC_AUTH_USER")
+        password = os.getenv("OSBUILD_SOURCES_HTTP_BASIC_AUTH_PASSWORD")
+        if not (user and password):
+            raise RuntimeError("basic auth required but user or password not set")
+        handle.userpwd = f"{user}:{password}"
 
     # This gets called when done
     # data comes from cbdata
@@ -160,6 +169,7 @@ class LibRepoSource(sources.SourceService):
         for mirror_id, packages in packages_from_mirror.items():
             mirror = self.options["mirrors"][mirror_id]
             handle = librepo.Handle()
+            handle.useragent = f"osbuild (Linux.{platform.machine()}; https://osbuild.org/)"
             handle.repotype = librepo.YUMREPO
             if mirror["type"] == "metalink":
                 handle.metalinkurl = mirror["url"]
@@ -189,6 +199,8 @@ class LibRepoSource(sources.SourceService):
                 self._setup_rhsm(handle, mirror)
             elif secrets_name == "org.osbuild.mtls":
                 self._setup_mtls(handle)
+            elif secrets_name == "org.osbuild.basic_auth":
+                self._setup_basic_auth(handle)
 
             download = []
             for path, checksum in packages:

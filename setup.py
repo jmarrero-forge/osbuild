@@ -2,7 +2,7 @@ import setuptools
 
 setuptools.setup(
     name="osbuild",
-    version="196",
+    version="199",
     description="A build system for OS images",
     packages=[
         "osbuild",
